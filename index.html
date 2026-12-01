@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8b94f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rivi Silva">
 <title>Rivi Silva · Nail Designer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -85,11 +90,16 @@ h1{ font-family:var(--serif); font-weight:600; font-size:clamp(34px,5.6vh,60px);
 
 .fs{
   position:fixed; z-index:40; top:max(16px,env(safe-area-inset-top,0px)); right:max(16px,env(safe-area-inset-right,0px));
-  width:42px; height:42px; border-radius:50%; display:none; place-items:center; cursor:pointer;
+  width:42px; height:42px; border-radius:50%; display:grid; place-items:center; cursor:pointer;
   background:var(--cocoa); color:var(--gold-light); border:1px solid rgba(233,201,138,.6);
   box-shadow:0 6px 18px rgba(47,33,29,.3); transition:transform .2s, background .2s;
 }
-.fs.show{ display:grid; }
+body.immersive header, body.immersive .dots{ display:none; }
+body.immersive .deck{ margin-top:0; }
+.toast{ position:fixed; z-index:50; left:50%; bottom:max(76px,calc(env(safe-area-inset-bottom,0px) + 64px)); transform:translate(-50%,12px); width:max-content; max-width:min(86vw,420px);
+  background:var(--cocoa); color:var(--gold-light); font-size:13px; line-height:1.45; text-align:center; padding:11px 16px; border-radius:16px;
+  box-shadow:0 8px 22px rgba(47,33,29,.35); opacity:0; pointer-events:none; transition:opacity .3s, transform .3s; }
+.toast.show{ opacity:1; transform:translate(-50%,0); }
 .fs:hover{ background:#3d2b26; transform:scale(1.05); }
 .fs:active{ transform:scale(.95); }
 .fs:focus-visible{ outline:2px solid var(--cocoa); outline-offset:3px; }
@@ -133,6 +143,8 @@ h1{ font-family:var(--serif); font-weight:600; font-size:clamp(34px,5.6vh,60px);
   <svg class="i-enter" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
   <svg class="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
 </button>
+
+<div class="toast" id="toast" role="status"></div>
 
 <a class="cta" href="https://agendamento-rivisilva-two.vercel.app/" aria-label="Agendar horário">
   <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
@@ -184,19 +196,27 @@ h1{ font-family:var(--serif); font-weight:600; font-size:clamp(34px,5.6vh,60px);
   }
   deck.addEventListener('pointerup',end); deck.addEventListener('pointercancel',end);
 
-  /* Tela cheia */
-  var fs=document.getElementById('fs'), root=document.documentElement;
+  /* Tela cheia (com alternativa para iPhone/iPad e navegadores sem suporte) */
+  var fs=document.getElementById('fs'), root=document.documentElement, toast=document.getElementById('toast'), toastT=null;
   var req=root.requestFullscreen||root.webkitRequestFullscreen;
   function isFs(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
-  if(req){
-    fs.classList.add('show');
-    fs.onclick=function(){
-      if(isFs()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
-      else { var p=req.call(root); if(p&&p.catch) p.catch(function(){}); }
-    };
-    function sync(){ var on=isFs(); fs.classList.toggle('on',on); fs.setAttribute('aria-label',on?'Sair da tela cheia':'Tela cheia'); fs.title=fs.getAttribute('aria-label'); }
-    document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync);
+  function sync(){
+    var on=isFs()||document.body.classList.contains('immersive');
+    fs.classList.toggle('on',on); fs.setAttribute('aria-label',on?'Sair da tela cheia':'Tela cheia'); fs.title=fs.getAttribute('aria-label');
   }
+  function say(msg){ toast.textContent=msg; toast.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){ toast.classList.remove('show'); },6000); }
+  function immersive(){
+    var on=document.body.classList.toggle('immersive'); sync();
+    if(on) say('Para abrir sem a barra do navegador: toque em Compartilhar e escolha “Adicionar à Tela de Início”.');
+  }
+  fs.onclick=function(){
+    if(document.body.classList.contains('immersive')){ immersive(); return; }
+    if(isFs()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); return; }
+    if(!req){ immersive(); return; }
+    try{ var p=req.call(root); if(p&&p.catch) p.catch(immersive); }catch(err){ immersive(); }
+  };
+  document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync);
+  sync();
 
   render(); restart();
 })();
